@@ -19,6 +19,7 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final loadingMore = ref.watch(isLoadingMoreProvider);
     final contacts = ref.watch(contactsStreamProvider);
     final refreshing = ref.watch(isRefreshingProvider);
     final error = ref.watch(loadErrorProvider);
@@ -27,6 +28,18 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
       appBar: AppBar(title: const Text('Contacts')),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Search name or email',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (t) =>
+                  ref.read(contactsControllerProvider).onSearchChanged(t),
+            ),
+          ),
           if (error != null)
             MaterialBanner(
               content: Text(error),
@@ -57,23 +70,39 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
                 return RefreshIndicator(
                   onRefresh: () =>
                       ref.read(contactsControllerProvider).refresh(),
-                  child: ListView.builder(
-                    itemCount: list.length,
-                    itemBuilder: (context, i) {
-                      final c = list[i];
-                      return ListTile(
-                        leading: CircleAvatar(
-                          child: Text(c.name.isEmpty ? '?' : c.name[0]),
-                        ),
-                        title: Text(
-                          c.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text('${c.email}\n${c.phone}'),
-                        isThreeLine: true,
-                      );
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (n) {
+                      if (n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
+                        ref
+                            .read(contactsControllerProvider)
+                            .loadMore(list.length);
+                      }
+                      return false;
                     },
+                    child: ListView.builder(
+                      itemCount: list.length + (loadingMore ? 1 : 0),
+                      itemBuilder: (context, i) {
+                        if (i == list.length) {
+                          return const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        final c = list[i];
+                        return ListTile(
+                          leading: CircleAvatar(
+                            child: Text(c.name.isEmpty ? '?' : c.name[0]),
+                          ),
+                          title: Text(
+                            c.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text('${c.email}\n${c.phone}'),
+                          isThreeLine: true,
+                        );
+                      },
+                    ),
                   ),
                 );
               },

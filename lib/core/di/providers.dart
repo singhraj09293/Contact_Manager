@@ -38,8 +38,12 @@ final contactRepositoryProvider = Provider<ContactRepository>((ref) {
     remote: ref.watch(remoteDataSourceProvider),
   );
 });
+final searchQueryProvider = StateProvider<String>((ref) => '');
+
 final contactsStreamProvider = StreamProvider<List<Contact>>((ref) {
-  return ref.watch(contactRepositoryProvider).watchContacts();
+  final query = ref.watch(searchQueryProvider);
+  return ref.watch(contactRepositoryProvider).watchContacts(query: query);
 });
 final isRefreshingProvider = StateProvider<bool>((ref) => false);
 final loadErrorProvider = StateProvider<String?>((ref) => null);
+final isLoadingMoreProvider = StateProvider<bool>((ref) => false);
