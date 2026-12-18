@@ -2,9 +2,11 @@ import 'package:contact_manager/feature/contact/data/local/app_database.dart';
 import 'package:contact_manager/feature/contact/data/local/contact_local_data_source.dart';
 import 'package:contact_manager/feature/contact/data/remote/contact_remote_data_source.dart';
 import 'package:contact_manager/feature/contact/data/repository/contact_repository_imp.dart';
+import 'package:contact_manager/feature/contact/domain/entities/contact.dart';
 import 'package:contact_manager/feature/contact/domain/repository/contact_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase(); // 1. open the database
@@ -26,7 +28,6 @@ final remoteDataSourceProvider = Provider<ContactsRemoteDataSource>((ref) {
   return DioContactsRemoteDataSource(ref.watch(dioProvider));
 });
 
-
 final localDataSourceProvider = Provider<ContactsLocalDataSource>((ref) {
   return ContactsLocalDataSource(ref.watch(databaseProvider));
 });
@@ -37,3 +38,8 @@ final contactRepositoryProvider = Provider<ContactRepository>((ref) {
     remote: ref.watch(remoteDataSourceProvider),
   );
 });
+final contactsStreamProvider = StreamProvider<List<Contact>>((ref) {
+  return ref.watch(contactRepositoryProvider).watchContacts();
+});
+final isRefreshingProvider = StateProvider<bool>((ref) => false);
+final loadErrorProvider = StateProvider<String?>((ref) => null);

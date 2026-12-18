@@ -1,13 +1,86 @@
+import 'package:contact_manager/core/di/providers.dart';
+import 'package:contact_manager/feature/contact/presentation/screen/contact_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class ContactList extends StatelessWidget {
-  const ContactList({super.key});
+class ContactListScreen extends ConsumerStatefulWidget {
+  const ContactListScreen({super.key});
+
+  @override
+  ConsumerState<ContactListScreen> createState() => _ContactListScreenState();
+}
+
+class _ContactListScreenState extends ConsumerState<ContactListScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => ref.read(contactsControllerProvider).refresh());
+  }
 
   @override
   Widget build(BuildContext context) {
+    final contacts = ref.watch(contactsStreamProvider);
+    final refreshing = ref.watch(isRefreshingProvider);
+    final error = ref.watch(loadErrorProvider);
+
     return Scaffold(
-      appBar: AppBar(title: Text('Contacts')),
-      body: Center(child: Text('No contact yet')),
+      appBar: AppBar(title: const Text('Contacts')),
+      body: Column(
+        children: [
+          if (error != null)
+            MaterialBanner(
+              content: Text(error),
+              actions: [
+                TextButton(
+                  onPressed: () =>
+                      ref.read(contactsControllerProvider).refresh(),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          Expanded(
+            child: contacts.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('Error: $e')),
+              data: (list) {
+                if (list.isEmpty) {
+                  return Center(
+                    child: refreshing
+                        ? const CircularProgressIndicator()
+                        : Text(
+                            error != null
+                                ? 'No contacts. Check your internet.'
+                                : 'No contacts yet',
+                          ),
+                  );
+                }
+                return RefreshIndicator(
+                  onRefresh: () =>
+                      ref.read(contactsControllerProvider).refresh(),
+                  child: ListView.builder(
+                    itemCount: list.length,
+                    itemBuilder: (context, i) {
+                      final c = list[i];
+                      return ListTile(
+                        leading: CircleAvatar(
+                          child: Text(c.name.isEmpty ? '?' : c.name[0]),
+                        ),
+                        title: Text(
+                          c.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text('${c.email}\n${c.phone}'),
+                        isThreeLine: true,
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
