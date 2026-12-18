@@ -16,7 +16,7 @@ class ContactDto extends Equatable {
     required this.name,
     required this.email,
     required this.phone,
-    required this.avatarUrl,
+     this.avatarUrl,
   });
 
   factory ContactDto.fromJson(Map<String, dynamic> json) {

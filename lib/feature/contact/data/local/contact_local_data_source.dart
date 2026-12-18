@@ -1,3 +1,4 @@
+import 'package:contact_manager/feature/contact/data/sync/sync_engine.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/entities/contact.dart';
@@ -160,5 +161,108 @@ class ContactsLocalDataSource {
             createdAt: DateTime.now(),
           ),
         );
+  }
+  // ---------- Sync engine ke liye ----------
+
+  /// Jo jobs abhi chalne layak hain (waqt aa gaya), order mein.
+  Future<List<SyncQueueRow>> dueJobs() {
+    final now = DateTime.now();
+    return (_db.select(_db.syncQueue)
+          ..where(
+            (q) =>
+                q.attempts.isSmallerThanValue(SyncEngine.maxAttempts) &
+                (q.nextAttemptAt.isNull() |
+                    q.nextAttemptAt.isSmallerOrEqualValue(now)),
+          )
+          ..orderBy([(q) => OrderingTerm.asc(q.id)]))
+        .get();
+  }
+
+  Future<Contact?> getContact(String localId) async {
+    final row = await (_db.select(
+      _db.contacts,
+    )..where((c) => c.localId.equals(localId))).getSingleOrNull();
+    return row?.toEntity();
+  }
+
+  Future<ContactRow?> getRow(String localId) {
+    return (_db.select(
+      _db.contacts,
+    )..where((c) => c.localId.equals(localId))).getSingleOrNull();
+  }
+
+  /// Job poora hua: queue se hatao, contact ko synced karo.
+  Future<void> markSynced(int jobId, String localId, {int? serverId}) {
+    return _db.transaction(() async {
+      await (_db.delete(_db.syncQueue)..where((q) => q.id.equals(jobId))).go();
+      final row = await getRow(localId);
+      if (row == null) return;
+      if (row.isDeleted) {
+        await (_db.delete(
+          _db.contacts,
+        )..where((c) => c.localId.equals(localId))).go();
+      } else {
+        await (_db.update(
+          _db.contacts,
+        )..where((c) => c.localId.equals(localId))).write(
+          ContactsCompanion(
+            serverId: serverId == null ? const Value.absent() : Value(serverId),
+            syncStatus: const Value(SyncStatus.sync),
+          ),
+        );
+      }
+    });
+  }
+
+  /// Server error: attempts badhao, agla time set karo, ya failed mark karo.
+  Future<void> markAttemptFailed(
+    SyncQueueRow job, {
+    required String error,
+    required Duration backoff,
+    required int maxAttempts,
+  }) async {
+    final attempts = job.attempts + 1;
+    final giveUp = attempts >= maxAttempts;
+    await _db.transaction(() async {
+      await (_db.update(
+        _db.syncQueue,
+      )..where((q) => q.id.equals(job.id))).write(
+        SyncQueueCompanion(
+          attempts: Value(attempts),
+          lastError: Value(error),
+          nextAttemptAt: Value(giveUp ? null : DateTime.now().add(backoff)),
+        ),
+      );
+      if (giveUp) {
+        await (_db.update(_db.contacts)
+              ..where((c) => c.localId.equals(job.contactLocalId)))
+            .write(const ContactsCompanion(syncStatus: Value(SyncStatus.fail)));
+      }
+    });
+  }
+
+  /// Offline: attempts mat badhao, bas thodi der baad dobara dekho.
+  Future<void> deferJob(int jobId) {
+    return (_db.update(_db.syncQueue)..where((q) => q.id.equals(jobId))).write(
+      SyncQueueCompanion(
+        nextAttemptAt: Value(DateTime.now().add(const Duration(seconds: 5))),
+      ),
+    );
+  }
+
+  Future<bool> hasPendingJobs() async {
+    final rows = await (_db.select(_db.syncQueue)..limit(1)).get();
+    return rows.isNotEmpty;
+  }
+
+  /// Abhi ke liye: kaun sa job kab chalega (timer ke liye).
+  Future<DateTime?> nextJobTime() async {
+    final rows =
+        await (_db.select(_db.syncQueue)
+              ..where((q) => q.nextAttemptAt.isNotNull())
+              ..orderBy([(q) => OrderingTerm.asc(q.nextAttemptAt)])
+              ..limit(1))
+            .get();
+    return rows.isEmpty ? null : rows.first.nextAttemptAt;
   }
 }

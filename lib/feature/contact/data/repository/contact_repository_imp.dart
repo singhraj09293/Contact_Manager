@@ -1,13 +1,21 @@
+import 'dart:async';
+
 import 'package:contact_manager/feature/contact/data/local/contact_local_data_source.dart';
 import 'package:contact_manager/feature/contact/data/remote/contact_remote_data_source.dart';
+import 'package:contact_manager/feature/contact/data/sync/sync_engine.dart';
 import 'package:contact_manager/feature/contact/domain/repository/contact_repository.dart';
 import '../../domain/entities/contact.dart';
 
 class ContactRepositoryImpl implements ContactRepository {
-  ContactRepositoryImpl({required this._local, required this._remote});
+  ContactRepositoryImpl({
+    required this._local,
+    required this._remote,
+    required this._sync,
+  });
 
   final ContactsLocalDataSource _local;
   final ContactsRemoteDataSource _remote;
+  final SyncEngine _sync;
 
   @override
   Stream<List<Contact>> watchContacts({String query = ''}) =>
@@ -31,12 +39,20 @@ class ContactRepositoryImpl implements ContactRepository {
   }
 
   @override
-  Future<void> create(Contact contact) => _local.create(contact);
+  Future<void> create(Contact contact) async {
+    await _local.create(contact);
+    unawaited(_sync.sync());
+  }
 
   @override
-  Future<void> update(Contact contact) =>
-      _local.update(contact.copyWith(updatedAt: DateTime.now()));
+  Future<void> update(Contact contact) async {
+    await _local.update(contact.copyWith(updatedAt: DateTime.now()));
+    unawaited(_sync.sync());
+  }
 
   @override
-  Future<void> delete(String localId) => _local.delete(localId);
+  Future<void> delete(String localId) async {
+    await _local.delete(localId);
+    unawaited(_sync.sync());
+  }
 }

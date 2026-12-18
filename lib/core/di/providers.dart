@@ -1,7 +1,9 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:contact_manager/feature/contact/data/local/app_database.dart';
 import 'package:contact_manager/feature/contact/data/local/contact_local_data_source.dart';
 import 'package:contact_manager/feature/contact/data/remote/contact_remote_data_source.dart';
 import 'package:contact_manager/feature/contact/data/repository/contact_repository_imp.dart';
+import 'package:contact_manager/feature/contact/data/sync/sync_engine.dart';
 import 'package:contact_manager/feature/contact/domain/entities/contact.dart';
 import 'package:contact_manager/feature/contact/domain/repository/contact_repository.dart';
 import 'package:dio/dio.dart';
@@ -32,12 +34,33 @@ final localDataSourceProvider = Provider<ContactsLocalDataSource>((ref) {
   return ContactsLocalDataSource(ref.watch(databaseProvider));
 });
 
+final syncEngineProvider = Provider<SyncEngine>((ref) {
+  final engine = SyncEngine(
+    local: ref.watch(localDataSourceProvider),
+    remote: ref.watch(remoteDataSourceProvider),
+  );
+  ref.onDispose(engine.dispose);
+  return engine;
+});
+
 final contactRepositoryProvider = Provider<ContactRepository>((ref) {
   return ContactRepositoryImpl(
     local: ref.watch(localDataSourceProvider),
     remote: ref.watch(remoteDataSourceProvider),
+    sync: ref.watch(syncEngineProvider),
   );
 });
+
+/// Internet wapas aaye toh queue flush karo.
+final connectivitySyncProvider = Provider<void>((ref) {
+  final engine = ref.watch(syncEngineProvider);
+  final sub = Connectivity().onConnectivityChanged.listen((results) {
+    if (!results.contains(ConnectivityResult.none)) engine.sync();
+  });
+  ref.onDispose(sub.cancel);
+  engine.sync(); // app khulte hi bhi ek baar
+});
+
 final searchQueryProvider = StateProvider<String>((ref) => '');
 
 final contactsStreamProvider = StreamProvider<List<Contact>>((ref) {

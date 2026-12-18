@@ -1,10 +1,10 @@
-
 import 'package:contact_manager/core/error/app_exception.dart';
 import 'package:contact_manager/feature/contact/data/local/app_database.dart';
 import 'package:contact_manager/feature/contact/data/local/contact_local_data_source.dart';
 import 'package:contact_manager/feature/contact/data/remote/contact_dto.dart';
 import 'package:contact_manager/feature/contact/data/remote/contact_remote_data_source.dart';
 import 'package:contact_manager/feature/contact/data/repository/contact_repository_imp.dart';
+import 'package:contact_manager/feature/contact/data/sync/sync_engine.dart';
 import 'package:contact_manager/feature/contact/domain/entities/contact.dart';
 import 'package:contact_manager/feature/contact/domain/entities/sync_status.dart';
 import 'package:drift/native.dart';
@@ -14,26 +14,48 @@ import 'package:mocktail/mocktail.dart';
 class MockRemote extends Mock implements ContactsRemoteDataSource {}
 
 void main() {
+  registerFallbackValue(
+    Contact(
+      localId: 'x',
+      name: '',
+      email: '',
+      phone: '',
+      updatedAt: DateTime(2026),
+    ),
+  );
   late AppDatabase db;
   late MockRemote remote;
   late ContactRepositoryImpl repo;
 
-  ContactDto dto(int id, String name) =>
-      ContactDto(id: id, name: name, email: '$id@mail.com', phone: '12345', avatarUrl: '');
+  ContactDto dto(int id, String name) => ContactDto(
+    id: id,
+    name: name,
+    email: '$id@mail.com',
+    phone: '12345',
+    avatarUrl: '',
+  );
 
   void serverReturns(List<ContactDto> users) {
-    when(() => remote.fetchPage(limit: 30, skip: 0)).thenAnswer(
-      (_) async => RemotePage(contacts: users, total: users.length),
-    );
+    when(
+      () => remote.fetchPage(limit: 30, skip: 0),
+    ).thenAnswer((_) async => RemotePage(contacts: users, total: users.length));
   }
 
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     remote = MockRemote();
+    final local = ContactsLocalDataSource(db);
     repo = ContactRepositoryImpl(
-      local: ContactsLocalDataSource(db),
+      local: local,
       remote: remote,
+      sync: SyncEngine(local: local, remote: remote),
     );
+    when(
+      () => remote.update(any(), any()),
+    ).thenAnswer((_) async => throw const NetworkException());
+    when(
+      () => remote.delete(any()),
+    ).thenAnswer((_) async => throw const NetworkException());
   });
 
   tearDown(() => db.close());
@@ -94,8 +116,9 @@ void main() {
     serverReturns([dto(1, 'Emily Johnson')]);
     await repo.refreshPage(skip: 0, limit: 30);
 
-    when(() => remote.fetchPage(limit: 30, skip: 0))
-        .thenAnswer((_) async => throw const NetworkException());
+    when(
+      () => remote.fetchPage(limit: 30, skip: 0),
+    ).thenAnswer((_) async => throw const NetworkException());
 
     await expectLater(
       repo.refreshPage(skip: 0, limit: 30),
