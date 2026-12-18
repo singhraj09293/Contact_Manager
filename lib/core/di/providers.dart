@@ -1,5 +1,8 @@
 import 'package:contact_manager/feature/contact/data/local/app_database.dart';
+import 'package:contact_manager/feature/contact/data/local/contact_local_data_source.dart';
 import 'package:contact_manager/feature/contact/data/remote/contact_remote_data_source.dart';
+import 'package:contact_manager/feature/contact/data/repository/contact_repository_imp.dart';
+import 'package:contact_manager/feature/contact/domain/repository/contact_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,4 +24,16 @@ final dioProvider = Provider<Dio>((ref) {
 
 final remoteDataSourceProvider = Provider<ContactsRemoteDataSource>((ref) {
   return DioContactsRemoteDataSource(ref.watch(dioProvider));
+});
+
+
+final localDataSourceProvider = Provider<ContactsLocalDataSource>((ref) {
+  return ContactsLocalDataSource(ref.watch(databaseProvider));
+});
+
+final contactRepositoryProvider = Provider<ContactRepository>((ref) {
+  return ContactRepositoryImpl(
+    local: ref.watch(localDataSourceProvider),
+    remote: ref.watch(remoteDataSourceProvider),
+  );
 });

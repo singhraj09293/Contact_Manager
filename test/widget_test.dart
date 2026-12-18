@@ -7,4 +7,5 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ContactList()));
     expect(find.text('Contacts'), findsOneWidget);
   });
+  
 }
