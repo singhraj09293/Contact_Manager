@@ -2,6 +2,7 @@ import 'package:contact_manager/core/di/providers.dart';
 import 'package:contact_manager/feature/contact/presentation/screen/contact_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class ContactListScreen extends ConsumerStatefulWidget {
   const ContactListScreen({super.key});
@@ -26,6 +27,10 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Contacts')),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => context.push('/new'),
+        child: const Icon(Icons.add),
+      ),
       body: Column(
         children: [
           Padding(
@@ -100,6 +105,7 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
                           ),
                           subtitle: Text('${c.email}\n${c.phone}'),
                           isThreeLine: true,
+                          onTap: () => context.push('/contact/${c.localId}'),
                         );
                       },
                     ),

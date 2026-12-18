@@ -47,3 +47,6 @@ final contactsStreamProvider = StreamProvider<List<Contact>>((ref) {
 final isRefreshingProvider = StateProvider<bool>((ref) => false);
 final loadErrorProvider = StateProvider<String?>((ref) => null);
 final isLoadingMoreProvider = StateProvider<bool>((ref) => false);
+final contactProvider = StreamProvider.family<Contact?, String>((ref, localId) {
+  return ref.watch(contactRepositoryProvider).watchContact(localId);
+});
