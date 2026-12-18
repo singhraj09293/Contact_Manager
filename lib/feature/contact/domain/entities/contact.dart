@@ -3,6 +3,14 @@ import 'package:equatable/equatable.dart';
 import 'sync_status.dart';
 
 class Contact extends Equatable {
+  final String localId;
+  final int? serverId;
+  final String name;
+  final String email;
+  final String phone;
+  final String? avatarUrl;
+  final SyncStatus syncStatus;
+  final DateTime updatedAt;
   const Contact({
     required this.localId,
     this.serverId,
@@ -13,18 +21,6 @@ class Contact extends Equatable {
     this.syncStatus = SyncStatus.pending,
     required this.updatedAt,
   });
-
-  /// Created on the phone, never changes.
-  final String localId;
-
-  /// Null until the server knows about this contact.
-  final int? serverId;
-  final String name;
-  final String email;
-  final String phone;
-  final String? avatarUrl;
-  final SyncStatus syncStatus;
-  final DateTime updatedAt;
 
   Contact copyWith({
     int? serverId,
@@ -48,6 +44,14 @@ class Contact extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [localId, serverId, name, email, phone, avatarUrl, syncStatus, updatedAt];
+  List<Object?> get props => [
+    localId,
+    serverId,
+    name,
+    email,
+    phone,
+    avatarUrl,
+    syncStatus,
+    updatedAt,
+  ];
 }
